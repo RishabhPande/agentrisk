@@ -38,6 +38,7 @@ Share of sessions hard-declined (solid) or stepped up (hatched) per session clas
 |---|---|
 | `sim.py` | AgentRisk-Sim: semi-synthetic checkout-session generator (9 session classes, 36 features). All assumptions are in `PARAMS`. |
 | `run.py` | Experiments: `main` (5 seeds, 11 policies), `fewshot`, `sweep` |
+| `summarize.py` | Headline rates per policy (agent false-decline, legit and fraud decline, step-up) from raw decisions or a `results/` table: `python summarize.py results/main.csv` |
 | `analyze.py` | Builds every figure, table and in-text number from `results/` |
 | `telemetry/` | Instrumented checkout page and Playwright harness that measures what browser-automation primitives emit, plus the raw captures |
 | `live/` | The hosted test checkout used with a real production agent, and the 6 recorded sessions (event counts and timings only) |
@@ -84,7 +85,7 @@ python analyze_real.py
 
 1. Train on the era-1 world (`H`, `FH`, `FB`), optionally plus labeled legitimate agents (`AU`, `AV`).
 2. Set the decline threshold on held-out humans so that 2% of legitimate human sessions are declined.
-3. Report the share declined for each of the 9 classes, the step-up rate on legitimate classes, and the agent false-decline rate.
+3. Report the share declined for each of the 9 classes, the step-up rate on legitimate classes, and the agent false-decline rate. `summarize.py` computes these headline rates, either from a policy's decision arrays on a scored session set (`summarize_decisions`) or from a results table (`python summarize.py results/main.csv`).
 
 ## Limitations
 
