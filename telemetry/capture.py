@@ -2,7 +2,7 @@
 LLM agent frameworks use to act on web pages. Each mode completes the same
 checkout form; the page's collector records what a behavioral fraud/bot
 model would see. Output: telemetry.csv (one row per run)."""
-import asyncio, json, pathlib, random, sys
+import asyncio, json, os, pathlib, random, sys
 import pandas as pd
 from playwright.async_api import async_playwright
 
@@ -10,7 +10,14 @@ HERE = pathlib.Path(__file__).parent
 URL = (HERE / "checkout.html").resolve().as_uri()
 FIELDS = {"name": "Jane Q. Doe", "email": "jane.doe@example.com",
           "addr": "12 Elm Street, Springfield", "card": "4111111111111111", "cvv": "123"}
-REPS = int(sys.argv[1]) if len(sys.argv) > 1 else 20
+DEFAULT_CHROMIUM = "/opt/pw-browsers/chromium"
+
+
+def chromium_path(env=os.environ, default=DEFAULT_CHROMIUM):
+    """Browser binary for launch(). PW_CHROMIUM_PATH wins; otherwise the original
+    fixed path if it exists; otherwise None, which lets Playwright use the
+    Chromium it installed itself (`playwright install chromium`)."""
+    return env.get("PW_CHROMIUM_PATH") or (default if os.path.exists(default) else None)
 
 
 async def dom_fill(page):            # browser-use / Stagehand style: locator.fill + click
@@ -64,11 +71,12 @@ MODES = {"dom_fill": dom_fill, "js_set": js_set, "cdp_insert_text": cdp_insert,
 
 
 async def main():
+    REPS = int(sys.argv[1]) if len(sys.argv) > 1 else 20
     rows = []
     async with async_playwright() as p:
         for stealth in (False, True):
             args = ["--disable-blink-features=AutomationControlled"] if stealth else []
-            browser = await p.chromium.launch(headless=True, executable_path="/opt/pw-browsers/chromium", args=args + ["--no-sandbox"])
+            browser = await p.chromium.launch(headless=True, executable_path=chromium_path(), args=args + ["--no-sandbox"])
             for mode, fn in MODES.items():
                 for r in range(REPS):
                     ctx = await browser.new_context()
@@ -88,4 +96,5 @@ async def main():
     print(summ.to_string())
     summ.to_csv(HERE / "telemetry_summary.csv")
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
