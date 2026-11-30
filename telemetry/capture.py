@@ -16,7 +16,10 @@ DEFAULT_CHROMIUM = "/opt/pw-browsers/chromium"
 def chromium_path(env=os.environ, default=DEFAULT_CHROMIUM):
     """Browser binary for launch(). PW_CHROMIUM_PATH wins; otherwise the original
     fixed path if it exists; otherwise None, which lets Playwright use the
-    Chromium it installed itself (`playwright install chromium`)."""
+    Chromium it installed itself (`playwright install chromium`). Browser builds
+    differ (a bundled headless shell reports no plugins and one extra mousemove,
+    for example), so only compare telemetry captured with the same build; the
+    build is printed at launch."""
     return env.get("PW_CHROMIUM_PATH") or (default if os.path.exists(default) else None)
 
 
@@ -77,6 +80,7 @@ async def main():
         for stealth in (False, True):
             args = ["--disable-blink-features=AutomationControlled"] if stealth else []
             browser = await p.chromium.launch(headless=True, executable_path=chromium_path(), args=args + ["--no-sandbox"])
+            print("browser:", browser.version, "stealth" if stealth else "default", flush=True)
             for mode, fn in MODES.items():
                 for r in range(REPS):
                     ctx = await browser.new_context()
