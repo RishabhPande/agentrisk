@@ -38,7 +38,7 @@ Share of sessions hard-declined (solid) or stepped up (hatched) per session clas
 |---|---|
 | `sim.py` | AgentRisk-Sim: semi-synthetic checkout-session generator (9 session classes, 36 features). All assumptions are in `PARAMS`. |
 | `run.py` | Experiments: `main` (5 seeds, 11 policies), `fewshot`, `sweep` |
-| `summarize.py` | Headline rates per policy (agent false-decline, legit and fraud decline, step-up) from raw decisions or a `results/` table: `python summarize.py results/main.csv` |
+| `summarize.py` | Headline rates per policy (agent false-decline, legit and fraud decline, step-up) from raw decisions or a `results/` table: `python summarize.py results/main.csv`. Add a baseline policy name to see every other policy as a delta against it: `python summarize.py results/main.csv Legacy` |
 | `analyze.py` | Builds every figure, table and in-text number from `results/` |
 | `telemetry/` | Instrumented checkout page and Playwright harness that measures what browser-automation primitives emit, plus the raw captures |
 | `live/` | The hosted test checkout used with a real production agent, and the 6 recorded sessions (event counts and timings only) |

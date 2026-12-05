@@ -11,6 +11,9 @@ This module computes those headline numbers in two places:
 - summarize_results works on a results table in the format run.py writes
   to results/main.csv (one row per seed, policy and class), averaging the
   per-class rates across seeds.
+- compare_policies takes the same results table and reports every other
+  policy as a delta against one named baseline policy, so a candidate can
+  be read as "this much better or worse than Legacy" in one table.
 
 Only numpy and pandas are needed, so the summaries can run without
 training a model.
@@ -107,6 +110,38 @@ def summarize_results(results):
     return pd.DataFrame(rows).sort_values("agent_false_decline", ignore_index=True)
 
 
+COMPARE_METRICS = ["agent_false_decline", "legit_decline", "human_decline",
+                   "fraud_decline", "worst_legit_class_decline", "legit_stepup"]
+
+
+def compare_policies(results, baseline="Legacy"):
+    """Headline rates for every policy as deltas against a baseline policy.
+
+    Runs summarize_results on the table, then subtracts the baseline row
+    from every other policy. A negative agent_false_decline_delta means the
+    policy falsely declines legitimate agents less often than the baseline;
+    a positive fraud_decline_delta means it declines more fraud. Rows are
+    sorted by agent false-decline delta, biggest improvement first. Raises
+    ValueError when the baseline policy is not in the table.
+    """
+    summary = summarize_results(results).set_index("policy")
+    if baseline not in summary.index:
+        raise ValueError(f"baseline policy not in results table: {baseline!r}")
+    base = summary.loc[baseline]
+    rows = []
+    for policy, row in summary.iterrows():
+        if policy == baseline:
+            continue
+        entry = dict(policy=policy, baseline=baseline)
+        for metric in COMPARE_METRICS:
+            entry[f"{metric}_delta"] = float(row[metric] - base[metric])
+        rows.append(entry)
+    out = pd.DataFrame(rows)
+    if out.empty:
+        return out
+    return out.sort_values("agent_false_decline_delta", ignore_index=True)
+
+
 def load_and_summarize(path):
     """Read a results CSV in run.py format and return summarize_results on it."""
     return summarize_results(pd.read_csv(path))
@@ -116,4 +151,8 @@ if __name__ == "__main__":
     import sys
 
     path = sys.argv[1] if len(sys.argv) > 1 else "results/main.csv"
-    print(load_and_summarize(path).to_string(index=False))
+    table = pd.read_csv(path)
+    if len(sys.argv) > 2:
+        print(compare_policies(table, baseline=sys.argv[2]).to_string(index=False))
+    else:
+        print(summarize_results(table).to_string(index=False))
