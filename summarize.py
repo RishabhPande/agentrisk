@@ -14,6 +14,10 @@ This module computes those headline numbers in two places:
 - compare_policies takes the same results table and reports every other
   policy as a delta against one named baseline policy, so a candidate can
   be read as "this much better or worse than Legacy" in one table.
+- per_class_rates takes the same results table and reports the decline,
+  step-up and hard-decline rate for every policy and session class,
+  averaged across seeds, so a headline rate can be traced back to the
+  class that drives it.
 
 Only numpy and pandas are needed, so the summaries can run without
 training a model.
@@ -142,6 +146,40 @@ def compare_policies(results, baseline="Legacy"):
     return out.sort_values("agent_false_decline_delta", ignore_index=True)
 
 
+def per_class_rates(results, policy=None):
+    """Per-class rates for one policy, or every policy, from a results table.
+
+    Averages decline, stepup and hard_decline across seeds for each policy
+    and session class, the same averaging summarize_results uses before it
+    combines classes. Each row also carries the class group the evaluation
+    protocol groups by: "legit" for the classes in sim.LEGIT, "fraud" for
+    the era-1 and era-2 fraud classes, and "other" for a class in neither
+    list. Rows are sorted by policy, then by decline rate, highest first,
+    so the class a policy treats worst sits at the top of its block.
+    Raises ValueError when the table is missing columns or when a named
+    policy is not in the table.
+    """
+    missing = RESULT_COLUMNS - set(results.columns)
+    if missing:
+        raise ValueError(f"results table is missing columns: {sorted(missing)}")
+    table = results
+    if policy is not None:
+        if policy not in set(table["policy"]):
+            raise ValueError(f"policy not in results table: {policy!r}")
+        table = table[table["policy"] == policy]
+    by_class = table.groupby(["policy", "cls"], as_index=False)[
+        ["decline", "stepup", "hard_decline"]].mean()
+    legit = set(sim.LEGIT)
+    fraud = set(sim.ERA1_FRAUD + sim.ERA2_FRAUD)
+    by_class["group"] = [
+        "legit" if cls in legit else "fraud" if cls in fraud else "other"
+        for cls in by_class["cls"]
+    ]
+    return by_class.sort_values(
+        ["policy", "decline", "cls"],
+        ascending=[True, False, True], ignore_index=True)
+
+
 def load_and_summarize(path):
     """Read a results CSV in run.py format and return summarize_results on it."""
     return summarize_results(pd.read_csv(path))
@@ -152,7 +190,10 @@ if __name__ == "__main__":
 
     path = sys.argv[1] if len(sys.argv) > 1 else "results/main.csv"
     table = pd.read_csv(path)
-    if len(sys.argv) > 2:
+    if len(sys.argv) > 2 and sys.argv[2] == "--per-class":
+        policy = sys.argv[3] if len(sys.argv) > 3 else None
+        print(per_class_rates(table, policy=policy).to_string(index=False))
+    elif len(sys.argv) > 2:
         print(compare_policies(table, baseline=sys.argv[2]).to_string(index=False))
     else:
         print(summarize_results(table).to_string(index=False))
