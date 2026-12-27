@@ -64,7 +64,7 @@ FAU, FAV, FHJ and FSP never appear in training unless a few-shot experiment adds
 
 ## Reproduce
 
-Python 3.10+.
+Python 3.12+. The pinned versions in `requirements.txt` do not install on older Python, and CI runs 3.12 and 3.13.
 
 ```bash
 pip install -r requirements.txt
