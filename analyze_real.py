@@ -3,7 +3,7 @@ import pathlib
 import pandas as pd
 
 ROOT = pathlib.Path(__file__).parent
-GEN = ROOT / "paper" / "gen"
+GEN = ROOT / "paper" / "gen"; GEN.mkdir(parents=True, exist_ok=True)
 real = pd.read_csv(ROOT / "live" / "real_agent_sessions.csv")
 real["mode"] = (real.keydown > 0).map({True: "keyboard", False: "click"})
 frames = [pd.read_csv(ROOT / "results" / f"real_agents_{c}_cloud{k}.csv") for c in ("AU", "AV") for k in (0, 1)]
