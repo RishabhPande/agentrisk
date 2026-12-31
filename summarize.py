@@ -45,6 +45,17 @@ def _check_decisions(values, allowed, name):
         raise ValueError(f"{name} contains unknown decisions: {sorted(bad)}")
 
 
+def _check_single_setting(results):
+    """Refuse to average rows that come from different experiment settings."""
+    for columns in (["few_shot"], ["param", "value"]):
+        if set(columns) <= set(results.columns):
+            settings = results[columns].drop_duplicates()
+            if len(settings) > 1:
+                raise ValueError(
+                    f"results table mixes {len(settings)} {'/'.join(columns)} settings; "
+                    "filter to one setting first")
+
+
 def summarize_decisions(df, dec_pre, dec_final):
     """Headline rates for one policy on one scored session set.
 
@@ -100,6 +111,7 @@ def summarize_results(results):
     missing = RESULT_COLUMNS - set(results.columns)
     if missing:
         raise ValueError(f"results table is missing columns: {sorted(missing)}")
+    _check_single_setting(results)
     by_class = results.groupby(["policy", "cls"], as_index=False)[["decline", "stepup", "hard_decline"]].mean()
     rows = []
     for policy, group in by_class.groupby("policy"):
@@ -167,6 +179,7 @@ def per_class_rates(results, policy=None):
     missing = RESULT_COLUMNS - set(results.columns)
     if missing:
         raise ValueError(f"results table is missing columns: {sorted(missing)}")
+    _check_single_setting(results)
     table = results
     if policy is not None:
         if policy not in set(table["policy"]):
@@ -228,6 +241,7 @@ def seed_variability(results, policy=None):
     missing = RESULT_COLUMNS - set(results.columns)
     if missing:
         raise ValueError(f"results table is missing columns: {sorted(missing)}")
+    _check_single_setting(results)
     table = results
     if policy is not None:
         if policy not in set(table["policy"]):
@@ -269,13 +283,16 @@ if __name__ == "__main__":
 
     path = sys.argv[1] if len(sys.argv) > 1 else "results/main.csv"
     table = pd.read_csv(path)
-    if len(sys.argv) > 2 and sys.argv[2] == "--per-class":
-        policy = sys.argv[3] if len(sys.argv) > 3 else None
-        print(per_class_rates(table, policy=policy).to_string(index=False))
-    elif len(sys.argv) > 2 and sys.argv[2] == "--seed-spread":
-        policy = sys.argv[3] if len(sys.argv) > 3 else None
-        print(seed_variability(table, policy=policy).to_string(index=False))
-    elif len(sys.argv) > 2:
-        print(compare_policies(table, baseline=sys.argv[2]).to_string(index=False))
-    else:
-        print(summarize_results(table).to_string(index=False))
+    try:
+        if len(sys.argv) > 2 and sys.argv[2] == "--per-class":
+            policy = sys.argv[3] if len(sys.argv) > 3 else None
+            print(per_class_rates(table, policy=policy).to_string(index=False))
+        elif len(sys.argv) > 2 and sys.argv[2] == "--seed-spread":
+            policy = sys.argv[3] if len(sys.argv) > 3 else None
+            print(seed_variability(table, policy=policy).to_string(index=False))
+        elif len(sys.argv) > 2:
+            print(compare_policies(table, baseline=sys.argv[2]).to_string(index=False))
+        else:
+            print(summarize_results(table).to_string(index=False))
+    except ValueError as error:
+        sys.exit(f"error: {error}")
